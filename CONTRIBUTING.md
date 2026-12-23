@@ -5,7 +5,7 @@ Cloudflare Workers. Thanks for helping out!
 
 ## Prerequisites
 
-- Node 22.18+
+- Node 22.19+ (required by `cf`)
 - `pnpm`
 - A Cloudflare account with Workers AI available (only needed to run/deploy).
 
@@ -22,22 +22,22 @@ pnpm install
 Start the local Worker dev server:
 
 ```sh
-pnpm dev          # wrangler dev
+pnpm dev          # cf dev
 ```
 
 Workers AI calls hit Cloudflare even in local dev and may incur usage charges.
 
 For local secrets (bot token, webhook secret), copy `.dev.vars.example` to
-`.dev.vars` (gitignored) and fill it in instead of using `wrangler secret put`.
+`.dev.vars` (gitignored) and fill it in instead of using `cf workers secrets update`.
 
 ## Useful scripts
 
 ```sh
 pnpm typecheck    # tsc --noEmit
-pnpm cf-typegen   # regenerate worker-configuration.d.ts after wrangler.jsonc edits
+pnpm cf-typegen   # regenerate worker-configuration.d.ts after cloudflare.config.ts edits
 pnpm test         # vitest run
 pnpm register-webhook   # point Telegram at your Worker (see README)
-pnpm deploy       # wrangler deploy
+pnpm run deploy   # cf deploy
 ```
 
 ## Making a change

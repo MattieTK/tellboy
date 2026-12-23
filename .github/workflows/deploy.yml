@@ -31,13 +31,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
-      # Builds the Worker + Sandbox container image and deploys. Existing
-      # secrets (GITHUB_TOKEN, BRAVE_API_KEY, TELEGRAM_*) persist on the Worker
-      # across deploys, so only the deploy credentials are needed here.
-      - uses: cloudflare/wrangler-action@v4
-        with:
-          # v4 defaults to Wrangler v4; pin the exact version for reproducible
-          # CI matching the project's lockfile (and to parse wrangler.jsonc).
-          wranglerVersion: "4.100.0"
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Builds the Worker + Sandbox container image and deploys with the
+      # Cloudflare CLI (cf) pinned in the lockfile. Existing secrets
+      # (GITHUB_TOKEN, BRAVE_API_KEY, TELEGRAM_*) persist on the Worker across
+      # deploys, so only the deploy credentials are needed here.
+      - run: pnpm exec cf deploy
+        env:
+          CF_SEND_TELEMETRY: "false"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

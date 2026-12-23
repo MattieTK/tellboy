@@ -1,7 +1,7 @@
-# Copy to .dev.vars (gitignored) for local `wrangler dev`.
-# For production, set the secrets with `wrangler secret put <NAME>` instead.
+# Copy to .dev.vars (gitignored) for local `cf dev`.
+# For production, set the secrets with `cf workers secrets update <NAME>` instead.
 
-# --- Telegram secrets (wrangler secret put in production) ---
+# --- Telegram secrets (cf workers secrets update in production) ---
 # Bot token from @BotFather.
 TELEGRAM_BOT_TOKEN="123456789:AA-replace-me"
 # Shared secret echoed back by Telegram in the X-Telegram-Bot-Api-Secret-Token
@@ -9,7 +9,7 @@ TELEGRAM_BOT_TOKEN="123456789:AA-replace-me"
 # Set the SAME value here and in setWebhook (the register-webhook script reads it).
 TELEGRAM_WEBHOOK_SECRET="replace-with-a-long-random-string"
 
-# --- Plain vars (these mirror the [vars] block in wrangler.jsonc) ---
+# --- Plain vars (these mirror the text bindings in cloudflare.config.ts) ---
 # Workers AI model id. Default is the Kimi flagship; swap to change models.
 MODEL_ID="@cf/moonshotai/kimi-k2.6"
 # AI Gateway id used for caching/observability ("default" works out of the box).
@@ -36,7 +36,7 @@ BRAVE_API_KEY=""
 # selfdev (read own source + open PRs to itself): auto-enables when both
 # GITHUB_TOKEN and GITHUB_REPO are set. The token needs contents + pull-request
 # write on the repo. Prefer a fine-grained PAT scoped to ONLY this repo over a
-# broad token. GITHUB_REPO also lives in wrangler.jsonc [vars].
+# broad token. GITHUB_REPO also lives in cloudflare.config.ts.
 GITHUB_TOKEN=""
 GITHUB_REPO="owner/name"
 # ENABLE_SELFDEV="false"   # force on/off

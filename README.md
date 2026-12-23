@@ -12,7 +12,7 @@ is swappable via the `MODEL_ID` variable.
 
 - A Cloudflare account with Workers Paid or prepaid AI Gateway credits (the
   default DeepSeek V4 Flash model requires paid access).
-- Node 22.18+ (the webhook script runs TypeScript directly).
+- Node 22.19+ (required by `cf`; the webhook script runs TypeScript directly).
 - `pnpm`.
 
 ## Deploy your own
@@ -36,15 +36,16 @@ In Telegram, message [@BotFather](https://t.me/BotFather):
 pnpm install
 ```
 
-Set the model and AI Gateway in `wrangler.jsonc` under `vars` (defaults are
-fine to start), and set `TELEGRAM_BOT_USERNAME` to your bot's @username
+Set the model and AI Gateway in `cloudflare.config.ts` under `worker.env`
+(defaults are fine to start), and set `TELEGRAM_BOT_USERNAME` to your bot's @username
 (without the `@`):
 
-```jsonc
-"vars": {
-  "MODEL_ID": "@cf/deepseek-ai/deepseek-v4-flash-0731",
-  "AI_GATEWAY_ID": "default",
-  "TELEGRAM_BOT_USERNAME": "your_bot"
+```ts
+env: {
+  MODEL_ID: bindings.text("@cf/deepseek-ai/deepseek-v4-flash-0731"),
+  AI_GATEWAY_ID: bindings.text("default"),
+  TELEGRAM_BOT_USERNAME: bindings.text("your_bot"),
+  // ...
 }
 ```
 
@@ -57,9 +58,12 @@ Pick a long random string for the webhook secret (1-256 chars, `A-Z a-z 0-9 _ -`
 The same value is used when registering the webhook.
 
 ```sh
-pnpm exec wrangler secret put TELEGRAM_BOT_TOKEN
-pnpm exec wrangler secret put TELEGRAM_WEBHOOK_SECRET
+echo "<bot-token>" | pnpm exec cf workers secrets update TELEGRAM_BOT_TOKEN --worker tellboy --type secret_text
+echo "<webhook-secret>" | pnpm exec cf workers secrets update TELEGRAM_WEBHOOK_SECRET --worker tellboy --type secret_text
 ```
+
+`cf workers secrets update` adds the secret to an existing Worker. On a brand-new
+setup, run the deploy in step 4 first, then set these secrets.
 
 For local development, copy `.dev.vars.example` to `.dev.vars` and fill it in
 instead.
@@ -67,7 +71,7 @@ instead.
 ### 4. Deploy
 
 ```sh
-pnpm deploy
+pnpm run deploy   # cf deploy
 ```
 
 Note the deployed URL, e.g. `https://tellboy.<your-subdomain>.workers.dev`.
@@ -114,7 +118,7 @@ Enables the `web_search` tool (Brave Search API).
 - **Get it:** create a key at <https://api-dashboard.search.brave.com/> (free tier available).
 - **Lives on:** the bot Worker.
   ```sh
-  echo "<key>" | pnpm exec wrangler secret put BRAVE_API_KEY
+  echo "<key>" | pnpm exec cf workers secrets update BRAVE_API_KEY --worker tellboy --type secret_text
   ```
 
 ### Voice notes — on by default, no token
@@ -138,7 +142,7 @@ The bot can squash-merge only those guarded branches; CI repeats typecheck and
 tests before the merge deploys, so the automated gates remain authoritative.
 
 - **`GITHUB_REPO`** — the repo as `owner/name` (e.g. `MattieTK/tellboy`). A plain
-  var in `wrangler.jsonc`, not a secret.
+  var in `cloudflare.config.ts`, not a secret.
 - **`GITHUB_TOKEN`** — a GitHub **fine-grained PAT** scoped to *only this repo*,
   with **Contents: Read and write** and **Pull requests: Read and write**, and
   nothing else.
@@ -150,7 +154,7 @@ tests before the merge deploys, so the automated gates remain authoritative.
     deploy proxy below.
   - **Lives on:** the bot Worker.
     ```sh
-    pnpm exec wrangler secret put GITHUB_TOKEN
+    echo "<pat>" | pnpm exec cf workers secrets update GITHUB_TOKEN --worker tellboy --type secret_text
     ```
 
 ### Deploy itself and read its own logs — the control-plane proxy
@@ -166,7 +170,7 @@ own isolate, unreadable by the bot.
 Deploy the proxy once, then give it its two secrets:
 
 ```sh
-pnpm exec wrangler deploy --config deployer/wrangler.jsonc
+pnpm deploy:deployer   # cf deploy in deployer/
 ```
 
 - **`DEPLOYER_GH_TOKEN`** — a fine-grained PAT scoped to *only this repo* with
@@ -175,7 +179,7 @@ pnpm exec wrangler deploy --config deployer/wrangler.jsonc
     Read and write.
   - **Lives on:** the deployer Worker.
     ```sh
-    echo "<pat>" | pnpm exec wrangler secret put DEPLOYER_GH_TOKEN --config deployer/wrangler.jsonc
+    echo "<pat>" | pnpm exec cf workers secrets update DEPLOYER_GH_TOKEN --worker tellboy-deployer --type secret_text
     ```
 - **`CF_OBS_TOKEN`** — a Cloudflare API token that can read Workers Observability
   logs, so `read_logs` returns data.
@@ -185,7 +189,7 @@ pnpm exec wrangler deploy --config deployer/wrangler.jsonc
     Account resources = your account.
   - **Lives on:** the deployer Worker.
     ```sh
-    echo "<token>" | pnpm exec wrangler secret put CF_OBS_TOKEN --config deployer/wrangler.jsonc
+    echo "<token>" | pnpm exec cf workers secrets update CF_OBS_TOKEN --worker tellboy-deployer --type secret_text
     ```
 
 The real deploy runs in GitHub Actions (`.github/workflows/deploy.yml`) on merge
@@ -201,7 +205,7 @@ deploy credential:
     ```sh
     gh secret set CLOUDFLARE_API_TOKEN -R <owner>/<repo>
     ```
-- **`CLOUDFLARE_ACCOUNT_ID`** — your account ID (from `wrangler whoami` or the
+- **`CLOUDFLARE_ACCOUNT_ID`** — your account ID (from `pnpm exec cf accounts list` or the
   dashboard URL).
     ```sh
     gh secret set CLOUDFLARE_ACCOUNT_ID -R <owner>/<repo>
@@ -226,8 +230,8 @@ logs. For local development, the bot-Worker secrets can instead go in
 ## Local development
 
 ```sh
-pnpm dev          # wrangler dev
-pnpm cf-typegen   # regenerate worker-configuration.d.ts after wrangler.jsonc edits
+pnpm dev          # cf dev
+pnpm cf-typegen   # regenerate worker-configuration.d.ts after cloudflare.config.ts edits
 pnpm typecheck    # tsc --noEmit
 ```
 
@@ -253,7 +257,7 @@ programmatic `runTurn`/`addMessages`, and malformed tool-call repair. These are
 framework APIs, not additional Tellboy tools until explicitly wired into a
 capability.
 
-Agent tracing is enabled at 100% sampling in `wrangler.jsonc`. Think instruments
+Agent tracing is enabled at 100% sampling in `cloudflare.config.ts`. Think instruments
 turns, model calls, tool runs, approvals and sub-agent work automatically; traces
 appear in Cloudflare's **Agents** and **Workers Observability** views. Message and
 tool payload recording remains off, so Telegram content and tool arguments are
